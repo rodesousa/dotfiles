@@ -23,3 +23,8 @@ show_ip(){
 # OTHERS
 source ~/.config/git/git_prompt
 PATH=$PATH:/home/rdesousa/bin
+alias headroom-start="headroom proxy --port 8787"
+
+alias hermes-opti="python3 ~/.hermes/scripts/tool-call-report.py --days 7"
+alias hermes-list-dir='hermes sessions list --workspace "$PWD"'
+alias hermes-list='hermes sessions list'

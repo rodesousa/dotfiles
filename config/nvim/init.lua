@@ -93,8 +93,8 @@ vim.g.maplocalleader = ' '
 -- Set to true if you have a Nerd Font installed and selected in the terminal
 vim.g.have_nerd_font = false
 
--- Fix asdf PATH for Mason
-vim.cmd("let $PATH = '" .. vim.fn.expand '~/.asdf/shims' .. ":' . $PATH")
+-- Make the mise-managed toolchain (elixir/erlang) available to Mason LSPs
+vim.cmd("let $PATH = '" .. vim.fn.expand '~/.local/share/mise/shims' .. ":' . $PATH")
 
 -- [[ Setting options ]]
 -- See `:help vim.opt`
@@ -812,6 +812,41 @@ require('lazy').setup({
           },
         },
         prismals = {}, -- Prisma LSP
+        tailwindcss = { -- Tailwind CSS LSP (v4, CSS-based config)
+          -- Attach to Phoenix templates + ~H sigils in addition to the defaults
+          filetypes = {
+            'html',
+            'css',
+            'scss',
+            'javascript',
+            'javascriptreact',
+            'typescript',
+            'typescriptreact',
+            'vue',
+            'elixir',
+            'eelixir',
+            'heex',
+            'eex',
+          },
+          settings = {
+            tailwindCSS = {
+              -- Treat HEEx/EEx/Elixir as HTML-EEx so class completion kicks in
+              includeLanguages = {
+                elixir = 'html-eex',
+                eelixir = 'html-eex',
+                heex = 'html-eex',
+                eex = 'html-eex',
+              },
+              -- Complete classes written in Phoenix `class="..."` / `class: "..."`
+              experimental = {
+                classRegex = {
+                  'class[:]?\\s*"([^"]*)"',
+                  'class[:]?\\s*\'([^\']*)\'',
+                },
+              },
+            },
+          },
+        },
       }
 
       -- Ensure the servers and tools above are installed
@@ -830,27 +865,27 @@ require('lazy').setup({
         'basedpyright', -- Python LSP
         'elixir-ls', -- Elixir LSP
         'prisma-language-server', -- Prisma LSP
+        'tailwindcss-language-server', -- Tailwind CSS LSP
       })
       require('mason-tool-installer').setup { ensure_installed = ensure_installed }
 
-      require('mason-lspconfig').setup {
-        handlers = {
-          function(server_name)
-            local server = servers[server_name] or {}
-            -- This handles overriding only values explicitly passed
-            -- by the server configuration above. Useful when disabling
-            -- certain features of an LSP (for example, turning off formatting for tsserver)
-            server.capabilities = vim.tbl_deep_extend('force', {}, capabilities, server.capabilities or {})
-            require('lspconfig')[server_name].setup(server)
-          end,
-        },
-      }
+      -- Neovim 0.11+ owns LSP configuration: register each server with
+      -- `vim.lsp.config()` and let `vim.lsp.enable()` attach it to the right
+      -- buffers. The old `require('lspconfig')[name].setup()` framework is
+      -- deprecated (removed in nvim-lspconfig v3).
+      for server_name, server in pairs(servers) do
+        server.capabilities = vim.tbl_deep_extend('force', {}, capabilities, server.capabilities or {})
+        vim.lsp.config(server_name, server)
+      end
+
+      -- mason-lspconfig v2 automatically calls `vim.lsp.enable()` for every
+      -- server installed through Mason. It must run *after* the configs above
+      -- so our overrides are in place when a server starts.
+      require('mason-lspconfig').setup {}
 
       -- Setup ts_ls manually (installed via npm, not Mason)
-      vim.lsp.config('ts_ls', {
-        capabilities = capabilities,
-      })
-      vim.lsp.enable('ts_ls')
+      vim.lsp.config('ts_ls', { capabilities = capabilities })
+      vim.lsp.enable 'ts_ls'
     end,
   },
 
